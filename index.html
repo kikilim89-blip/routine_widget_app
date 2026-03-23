@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>루틴</title>
+<link rel="manifest" href="manifest.json">
+<style>
+body {
+  margin: 0;
+  font-family: sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+.card {
+  width: 90%;
+  max-width: 400px;
+  padding: 20px;
+  border-radius: 20px;
+  backdrop-filter: blur(10px);
+  background: rgba(255,255,255,0.7);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+}
+h1 { font-size: 20px; margin-bottom: 10px; }
+.input-area { display: flex; gap: 5px; }
+input { flex: 1; padding: 10px; border-radius: 10px; border: none; }
+button { padding: 10px; border-radius: 10px; border: none; cursor: pointer; }
+.task { display: flex; align-items: center; margin: 8px 0; }
+.done { text-decoration: line-through; color: gray; }
+.pending { font-weight: bold; }
+.settings-btn {
+  position: absolute;
+  top: 10px;
+  right: 15px;
+  font-size: 20px;
+  cursor: pointer;
+}
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  background: rgba(0,0,0,0.3);
+  justify-content: center;
+  align-items: center;
+}
+.modal-content {
+  background: white;
+  padding: 20px;
+  border-radius: 15px;
+}
+</style>
+</head>
+<body>
+
+<div class="settings-btn" onclick="openSettings()">⚙️</div>
+
+<div class="card">
+  <h1>📅 오늘 루틴</h1>
+
+  <div class="input-area">
+    <input id="input" placeholder="루틴 추가">
+    <button onclick="addTask()">+</button>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <h3>설정</h3>
+    배경색:
+    <input type="color" id="bgColor"><br><br>
+    투명도:
+    <input type="range" id="opacity" min="0.3" max="1" step="0.1"><br><br>
+    글씨크기:
+    <select id="fontSize">
+      <option value="14">작게</option>
+      <option value="18">보통</option>
+      <option value="24">크게</option>
+    </select><br><br>
+    <button onclick="applySettings()">적용</button>
+    <button onclick="closeSettings()">닫기</button>
+  </div>
+</div>
+
+<script>
+let today = new Date().toDateString();
+
+let data = JSON.parse(localStorage.getItem('routine')) || {
+  tasks: [],
+  lastDate: today
+};
+
+let settings = JSON.parse(localStorage.getItem('settings')) || {
+  bgColor: "#ffffff",
+  opacity: 1,
+  fontSize: 18
+};
+
+function save() {
+  localStorage.setItem('routine', JSON.stringify(data));
+}
+
+function checkNewDay() {
+  let today = new Date().toDateString();
+  if (data.lastDate !== today) {
+    data.tasks.forEach(t => t.done = false);
+    data.lastDate = today;
+    save();
+  }
+}
+
+function render() {
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+
+  data.tasks.forEach((task, i) => {
+    const div = document.createElement('div');
+    div.className = 'task';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = task.done;
+    checkbox.onclick = () => {
+      task.done = !task.done;
+      save();
+      render();
+    };
+
+    const text = document.createElement('span');
+    text.innerText = task.text;
+
+    if (task.done) text.classList.add('done');
+    else text.classList.add('pending');
+
+    const del = document.createElement('button');
+    del.innerText = 'x';
+    del.onclick = () => {
+      data.tasks.splice(i, 1);
+      save();
+      render();
+    };
+
+    div.appendChild(checkbox);
+    div.appendChild(text);
+    div.appendChild(del);
+
+    list.appendChild(div);
+  });
+}
+
+function addTask() {
+  const input = document.getElementById('input');
+  if (!input.value) return;
+
+  data.tasks.push({ text: input.value, done: false });
+  input.value = '';
+
+  save();
+  render();
+}
+
+function openSettings() {
+  document.getElementById('modal').style.display = 'flex';
+}
+
+function closeSettings() {
+  document.getElementById('modal').style.display = 'none';
+}
+
+function applySettings() {
+  settings.bgColor = document.getElementById('bgColor').value;
+  settings.opacity = document.getElementById('opacity').value;
+  settings.fontSize = document.getElementById('fontSize').value;
+
+  localStorage.setItem('settings', JSON.stringify(settings));
+  applyUI();
+  closeSettings();
+}
+
+function applyUI() {
+  document.body.style.backgroundColor = settings.bgColor;
+  document.body.style.opacity = settings.opacity;
+  document.body.style.fontSize = settings.fontSize + "px";
+}
+
+checkNewDay();
+applyUI();
+render();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js');
+}
+</script>
+
+</body>
+</html>
